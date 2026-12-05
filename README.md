@@ -9,7 +9,7 @@ results and a README explaining the method.
 | Act | Task | Folder | Gene-grouped CV AUC |
 |---|---|---|---|
 | Acte I : la mutation | Predict whether a missense substitution is pathogenic, on unseen genes | [`acte1/`](acte1/) | 0.9786796 |
-| Acte II : la cible | Predict drug-target binding strength (pKd), on unseen proteins | [`acte2/`](acte2/) | RMSE 0.523 |
+| Acte II : la cible | Predict drug-target binding strength (pKd), on unseen proteins | [`acte2/`](acte2/) | RMSE 0.4611183 |
 
 
 ## How we worked
