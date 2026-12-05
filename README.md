@@ -8,7 +8,7 @@ results and a README explaining the method.
 
 | Act | Task | Folder | Gene-grouped CV AUC |
 |---|---|---|---|
-| Acte I : la mutation | Predict whether a missense substitution is pathogenic, on unseen genes | [`acte1/`](acte1/) | 0.976 |
+| Acte I : la mutation | Predict whether a missense substitution is pathogenic, on unseen genes | [`acte1/`](acte1/) | 0.9786796 |
 
 ## How we worked
 
