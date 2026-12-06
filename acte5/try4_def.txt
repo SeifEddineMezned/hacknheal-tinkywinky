@@ -1,0 +1,10 @@
+Our first single GBM on all features scored 2.59 to 2.94 in CV, worse than a simple formula. Drug-level features are unique per molecule, so the trees memorised the 166 drugs. We split the problem in two:
+
+Stage A: predict the unseen drug's mean, exactly as in try 3.
+
+Stage B: a LightGBM trained on y minus the drug's own mean, so drug identity carries nothing to memorise. Its features are the PCA-50 of standardised expression (no labels), the cell effect, and the residual profile of the nearest training molecules, computed without the molecule itself or its fold.
+
+This follows the email: grouped on the molecule, PCA of about 50, and gradient boosting before deep learning.
+Result in CV: 2.4563, a gain of only 0.005 over try 3. With the true drug mean, the residual model reaches 1.2316 against 1.2432 for the cell effect alone, so the expression adds little.
+Audit: shuffling labels across molecules sends CV back to 2.856, the constant level, so there is no leakage.
+Limit: the unseen-drug mean still dominates the error, which is why the expression stage moves the score so little.
