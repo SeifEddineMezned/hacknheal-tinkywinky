@@ -1,0 +1,4 @@
+About 74% of the target variance is the drug's mean, and no test molecule appears in training. So the main question is how potent a molecule we have never seen is. Chemically similar molecules tend to behave alike. For each test molecule we find its 10 most similar training molecules, using Tanimoto similarity on Morgan fingerprint counts (the Act III fingerprints). We average their mean responses, weighting each by similarity cubed. Then we add the cell-line effect from try 1.
+Choice of k=10: it was set at the drug level. With 3 neighbours the estimate was too noisy, and with 30 it was too blurry.
+CV result: 2.4952, a gain of 0.27 over try 1. It is the largest single jump in our whole ladder.
+Limit: one fingerprint and one k, with only 166 neighbours to draw on.
