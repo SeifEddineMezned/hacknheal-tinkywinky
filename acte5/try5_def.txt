@@ -1,0 +1,4 @@
+On the leaderboard, the expression-based stage B lifted us from try 3 (2.2710361560) to try 4 (2.2509025986). That is more than CV predicted, so it is worth protecting from noise. LightGBM samples rows and columns at random, so one run carries seed noise. We train it with 3 seeds and average the predictions. The drug-mean stage is unchanged, no assumption changes, and nothing is tuned. It is the lowest-risk follow-up to try 4.
+
+CV: 2.4550, against 2.4563 for a single seed. The seed noise was small in CV, so don't expect a big move on the test.
+What to expect: a small gain at most. It is a safe record, not a breakthrough.
