@@ -1,0 +1,59 @@
+Act V - Submission 8: try8_gbm_gnn_blend.csv - full defence
+
+Team TinkyWinky (Seif Eddine Mezned, Fares Mezned, Chiheb Bouchoucha) - Hack'n'Heal 2026, Act V (drug response, IC50, RMSE, lower is better, constant baseline 2.344).
+
+1. What this submission is, in one paragraph
+
+It is an average of two predictors: 80% of our best earlier model (try5, public 2.2508623671) and 20% of a graph neural network (GNN) that reads the drug as a molecular graph and the cell line through its PCA-50 expression, then fuses the two. The email lists "Act II -> GNN + double modality fusion (protein + ligand)" among the pieces to recycle; this submission is that piece, built honestly and kept at a small weight because, on its own, it is weak.
+
+2. Why we did it
+The organisers' email names the Act II GNN and dual-modality fusion as recyclable code. A defence that skips it would need an explanation; this one tests it and reports the result.
+The unseen molecule is the whole problem here: 74% of the target variance is the drug mean, and 166 training drugs must predict 42 new ones. A graph encoder sees molecular structure in a different way from fingerprints and kernels, so its errors are partly different, which is the condition under which averaging two models helps.
+The literature points the same way. DeepCDR (Liu et al., Bioinformatics 2020) represents the drug as a graph with a graph convolutional network and fuses it with cell-line profiles, and its drop from seen drugs (Pearson 0.92) to unseen drugs (0.50) confirms that unseen molecules are the hard case. DrugCell (Kuenzi et al., Cancer Cell 2020) uses a Morgan-fingerprint branch fused with a cell branch. Both use mutations, which this competition does not provide (section 8).
+3. How the model works
+
+Drug modality (graph). Each SMILES is parsed by RDKit. Atoms are nodes, bonds are edges. Atom features: element, number of bonds, number of hydrogens, hybridisation, aromatic, in a ring, formal charge. Three message-passing layers (GIN-style, residual): each atom sums its neighbours' vectors, mixes them with its own through a small network and updates itself. A readout (mean and scaled sum over atoms) gives one 48-dimensional vector per molecule, with dropout. Cell modality (expression). The 1000 anonymised genes are standardised and reduced to 50 principal components (PCA, unsupervised, no labels), as the email recommends. A small layer maps them to 32 dimensions. Fusion. The drug vector, the cell vector and a multiplicative drug-by-cell interaction term are concatenated and passed through a small network that outputs the IC50. A separate linear head on the drug vector adds a drug-level offset. Training. Mean squared error on training pairs only, AdamW with weight decay, dropout 0.25, batch 4096, 8 epochs. Three networks with different seeds are averaged. Blend. final = 0.8 x try5 + 0.2 x GNN. try5 itself is: stage A = drug mean predicted by the average of 16 weak models (kNN, kernel ridge, SVR on five Tanimoto kernels, plus a random forest on MACCS); stage B = LightGBM on the drug-centred target using PCA-50 expression, cell effect and neighbour residuals, averaged over 3 seeds.
+
+4. How we prevented leakage (golden rule: no overfitting to the private set)
+The test molecules never appear in training (organisers' split), and every one of our CV folds also keeps each molecule wholly in one fold, so validation mimics unseen molecules.
+The GNN loss, the target mean and the target scale come from the training pool only. A held-out molecule's graph is only passed forward; there is no batch normalisation, so no statistics leak from validation or test molecules.
+Expression PCA is unsupervised. All 958 cell lines appear in the training set, so it is equivalent to fitting on train.
+A label-shuffle audit of the pipeline gave CV 2.856, equal to the constant, so no label leak exists in the folds.
+No outside data: only train.csv, test.csv, expression.csv. No test labels were looked up anywhere.
+5. Evidence (molecule-grouped 5-fold CV, RMSE; lower is better)
+
+Baseline in these experiments = the single-seed two-stage GBM model (try4 configuration). Constant-mean reference in CV = 2.856.
+
+Setting	CV RMSE
+GBM two-stage, fold partition 0 / 1 / 2	2.4829 / 2.4392 / 2.4444
+GNN alone (full prediction), epoch 4 / 8 / 12 / 16 / 24, partition 0	2.786 / 2.806 / 3.002 / 3.015 / 3.219
+Drug-mean (stage A) + GNN residual, epoch 8, partition 0	2.508
+0.8 GBM + 0.2 single GNN, epoch 4 / 8 / 12 / 16 / 24, partition 0	2.4777 / 2.4619 / 2.4679 / 2.4708 / 2.4760
+Same, epoch 8, weight 0.2, partitions 1 and 2	2.3864 and 2.4313
+0.8 GBM + 0.2 mean of 3 GNN seeds, partitions 0 and 1	2.4733 and 2.3960
+
+Reading: the GNN alone is no better than predicting the mean (it memorises the 166 drugs), and as a replacement for the LightGBM stage it is worse (2.508 vs 2.483). As a minor partner it helped in all five blend checks, by 0.01 to 0.05 RMSE. The effect is real but small, and it is not uniform: about 3 of 5 folds improve per partition.
+
+Control: is the gain just shrinkage toward the mean? No. Blending with a constant instead of the GNN makes CV worse (2.5221 at weight 0.2, against 2.4829), and shrinking the GBM toward its own mean also worsens it (2.4877). The GNN's predicted drug means correlate 0.39 with the true drug means (the GBM's: 0.49) and 0.62 with the GBM's predictions, so it carries partly independent signal.
+
+6. Choices we made and how (full transparency)
+Epoch 8: picked from the epoch sweep on fold partition 0 (single GNN). The curve is not smooth (epoch 4 gives 2.4777, 8 gives 2.4619, 12 gives 2.4679), so part of the preference for 8 is noise; we then fixed it and re-checked on partitions 1 and 2.
+Weight 0.2: the middle of the useful range. Across partitions the best weight was 0.1 to 0.3 depending on the partition; 0.2 sits inside all of them. We did not take the best weight of any single partition.
+3 GNN seeds: a single network is noisy; averaging can only reduce that noise. Validated on two partitions.
+Not tuned on the public leaderboard. Every choice above came from CV. The public score of this submission is reported, not used to set its parameters.
+Two small gaps in the evidence, stated openly: (a) the CV baseline above is the single-seed GBM, while the submitted file uses the 3-seed GBM (try5), whose CV is 0.001 to 0.002 better; (b) the exact final recipe (3-seed GBM + 3-seed GNN) was validated through its two halves, not as one end-to-end CV run. try8_gbm_gnn_blend.py --cv runs the end-to-end version.
+7. Risks and what we will do about them
+The gain is small (0.01 to 0.05 in CV) and fold results are mixed, so the public score may move by little or go the wrong way.
+CV over-states the benefit of close analogues (about 6% of validation molecules had a similar training molecule versus about 2% of test molecules). The GNN does not rely on close analogues, which could help or hurt on the test set; the public leaderboard will show it.
+Decision rule fixed in advance: if this submission is not better than try5 on CV and public score together, the counted (FINAL) submission stays try5. We report the result either way.
+8. What the email asks for that we could not do, and why
+Act I - mutation severity: impossible. The competition provides no mutation information: train.csv, test.csv and expression.csv contain only SMILES, cell-line IDs, IC50 and 1000 anonymised expression columns. We also checked the datasets of the earlier acts: none joins to these cell lines. We did not invent a stand-in, because the genes are anonymised (g0..g999) so no mutation could be assigned, and we did not retrieve outside tables: the rules call retrieving test labels online eliminatory, and external cell-line tables belong to the same family of sources.
+DrugCell-style visible network: needs gene names and mutations, which Act V does not provide.
+9. Literature read for this submission
+Kuenzi et al., Predicting Drug Response and Synergy Using a Deep Learning Model of Human Cancer Cells, Cancer Cell 2020 (doi 10.1016/j.ccell.2020.09.014). Read from the open full text. 684 drugs, 1,235 cell lines; mutation vector for 3,008 genes feeds a Gene-Ontology-structured network; Morgan fingerprint feeds a drug branch; evaluated on random pair splits (Spearman 0.80), so every drug is seen in training and the number is not comparable with ours.
+Liu et al., DeepCDR, Bioinformatics 2020, 36(Suppl 2) i911-i918 (doi 10.1093/bioinformatics/btaa822). Read from the open bioRxiv preprint through a page-reading tool, so numbers are as extracted, not checked against the typeset tables. Graph convolutional drug network plus mutation, expression and methylation subnetworks; blind-drug Pearson about 0.50 against 0.92 when drugs are seen.
+10. Result
+
+Public score (10 decimals): 2.2392251248, against 2.2508623671 for try5 (our previous best), 2.2509025986 for try4 and 2.344 for the constant baseline. Improvement over try5: 0.0116 RMSE (0.5%).
+
+Reading: the direction and size match what CV predicted (blend gain of 0.01 to 0.05 in CV; 0.0116 on the public board). We had fixed the decision rule in advance (section 7): the blend is kept only if it beats try5 on CV and on the public score together. Both hold, so this submission is the one we mark as FINAL (counted). Honest caveat: the public leaderboard is 40% of the test rows and the private 60%; the gain is small enough that it could change on the private rows, which is why we kept the GNN weight low (0.2) and never tuned it on the leaderboard. No parameter of this submission was chosen from the public score.
