@@ -1,0 +1,10 @@
+Try 2 estimated an unseen molecule's mean from one fingerprint and one choice of k. With only 166 training molecules, single models differ from each other by about 0.02 at the drug level, which is within noise. Picking the best of them would mean fitting our own 166 drugs, so we average different views instead.
+The 16 predictors are:
+
+Neighbours, kernel ridge and SVR: each uses a Tanimoto-style similarity kernel, on five fingerprints. These are Morgan radius 2, Morgan radius 3, feature-Morgan, atom pairs and topological torsions, which makes 15 predictors.
+Random forest: one more, on MACCS structural keys.
+We then add the same cell-line effect as before.
+CV result: the drug-mean error falls from 2.454 (constant) to 2.138 (ensemble). The full-model CV is 2.4608, a small step beyond try 2's 2.4952.
+Why an ensemble: it uses different fingerprints and model types, so their mistakes partly cancel. It is the safest option when no single model is clearly better.
+Limit: structure explains only about 11% of the drug-mean error with 166 molecules. That is the ceiling for any structure-only approach on this data.
+Honest note on the test: try 2's public score (2.5530394694) was worse than the host constant. The CV gains came largely from drugs with a close analogue in training, and the test has almost none. This ensemble is more stable than a single neighbour rule, but it can still miss for the same reason.
